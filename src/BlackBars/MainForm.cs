@@ -17,14 +17,15 @@ public sealed class MainForm : Form
     private readonly RadioButton _centered = new() { Text = "Centered (no scaling, 1:1 pixels)", AutoSize = true };
     private readonly CheckBox _launch = new() { Text = "Launch CS2 through Steam after applying (untick for FACEIT client)", AutoSize = true };
     private readonly CheckBox _autoRestore = new() { Text = "Restore my normal resolution automatically when CS2 closes", AutoSize = true };
-    private readonly Button _start = new() { Text = "Apply && Play", AutoSize = true, Padding = new Padding(10, 4, 10, 4) };
-    private readonly Button _restore = new() { Text = "Restore desktop now", AutoSize = true, Padding = new Padding(10, 4, 10, 4) };
-    private readonly Button _refresh = new() { Text = "Refresh", AutoSize = true };
-    private readonly Label _status = new() { AutoSize = true, Font = new Font(SystemFonts.MessageBoxFont ?? SystemFonts.DefaultFont, FontStyle.Bold) };
+    private readonly Button _start = new() { Text = "APPLY && PLAY", AutoSize = true, Padding = new Padding(18, 6, 18, 6), Margin = new Padding(0, 0, 10, 0) };
+    private readonly Button _restore = new() { Text = "Restore desktop now", AutoSize = true, Padding = new Padding(10, 6, 10, 6) };
+    private readonly Button _refresh = new() { Text = "Refresh", AutoSize = true, Margin = new Padding(6, 0, 0, 0) };
+    private readonly Label _status = new() { AutoSize = true, Font = Theme.Heavy(10f, FontStyle.Italic), Margin = new Padding(0, 6, 0, 6) };
     private readonly TextBox _log = new()
     {
         Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill,
-        BackColor = SystemColors.Window, Font = new Font(FontFamily.GenericMonospace, 9f),
+        BackColor = Theme.LogBack, ForeColor = Theme.Gray, BorderStyle = BorderStyle.FixedSingle,
+        Font = new Font("Consolas", 9f), Margin = new Padding(0, 8, 0, 0),
     };
     private readonly System.Windows.Forms.Timer _watch = new() { Interval = 2000 };
 
@@ -33,12 +34,16 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "CS2 Black Bars for AMD";
+        Text = "Black Bars - CS2 for AMD";
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
-        MinimumSize = new Size(620, 560);
-        Size = new Size(680, 620);
-        Font = SystemFonts.MessageBoxFont ?? Font;
+        MinimumSize = new Size(660, 680);
+        Size = new Size(720, 740);
+        Font = Theme.Body();
+        BackColor = Theme.Back;
+        ForeColor = Theme.Text;
+        Theme.DarkTitleBar(this);
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { /* default icon */ }
 
         BuildLayout();
 
@@ -63,7 +68,15 @@ public sealed class MainForm : Form
 
     private void BuildLayout()
     {
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(12), AutoSize = false };
+        Theme.StylePrimary(_start);
+        Theme.StyleSecondary(_restore);
+        Theme.StyleSecondary(_refresh);
+        Theme.StyleCombo(_display);
+        Theme.StyleCombo(_resolution);
+        foreach (ButtonBase b in new ButtonBase[] { _allAspects, _blackBars, _stretched, _centered, _launch, _autoRestore })
+            Theme.StyleToggle(b);
+
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(18, 14, 18, 16), AutoSize = false, BackColor = Theme.Back };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
@@ -73,22 +86,22 @@ public sealed class MainForm : Form
         displayRow.Controls.Add(_display, 0, 0);
         displayRow.Controls.Add(_refresh, 1, 0);
 
-        AddRow(root, "Monitor:", displayRow);
-        AddRow(root, "Resolution:", _resolution);
+        AddRow(root, "MONITOR", displayRow);
+        AddRow(root, "RESOLUTION", _resolution);
         AddRow(root, "", _allAspects);
 
         var scaling = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
         scaling.Controls.AddRange(new Control[] { _blackBars, _stretched, _centered });
-        AddRow(root, "Scaling:", scaling);
+        AddRow(root, "SCALING", scaling);
 
         var options = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
         options.Controls.AddRange(new Control[] { _launch, _autoRestore });
-        AddRow(root, "Options:", options);
+        AddRow(root, "OPTIONS", options);
 
-        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 4) };
+        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 4) };
         buttons.Controls.AddRange(new Control[] { _start, _restore });
         AddRow(root, "", buttons);
-        AddRow(root, "Status:", _status);
+        AddRow(root, "STATUS", _status);
 
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.Controls.Add(_log, 0, root.RowCount);
@@ -96,13 +109,18 @@ public sealed class MainForm : Form
         root.RowCount++;
 
         Controls.Add(root);
+        Controls.Add(new BrandHeader()); // added last so it docks above the content
         AcceptButton = _start;
     }
 
     private static void AddRow(TableLayoutPanel t, string label, Control c)
     {
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 7, 8, 0) }, 0, t.RowCount);
+        t.Controls.Add(new Label
+        {
+            Text = label, AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Top,
+            Margin = new Padding(0, 9, 14, 0), ForeColor = Theme.GrayDim, Font = Theme.Heavy(8.5f, FontStyle.Italic),
+        }, 0, t.RowCount);
         t.Controls.Add(c, 1, t.RowCount);
         t.RowCount++;
     }
@@ -367,12 +385,12 @@ public sealed class MainForm : Form
         bool changed = AppState.LoadRestore() is not null;
         _status.Text = p switch
         {
-            Phase.WaitingForGame => "Black bars ON - waiting for CS2 to start...",
-            Phase.GameRunning => "Black bars ON - CS2 is running",
-            _ when changed => "Black bars ON (no auto-restore) - press 'Restore desktop now' when done",
-            _ => "Normal desktop",
+            Phase.WaitingForGame => "BLACK BARS ON  //  WAITING FOR CS2...",
+            Phase.GameRunning => "BLACK BARS ON  //  CS2 RUNNING - GLHF",
+            _ when changed => "BLACK BARS ON  //  PRESS RESTORE WHEN DONE",
+            _ => "NORMAL DESKTOP",
         };
-        _status.ForeColor = p == Phase.Idle && !changed ? SystemColors.ControlText : Color.ForestGreen;
+        _status.ForeColor = p == Phase.Idle && !changed ? Theme.Gray : Theme.Yellow;
     }
 
     private static bool IsCs2Running()

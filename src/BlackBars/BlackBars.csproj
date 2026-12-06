@@ -10,8 +10,9 @@
     <AssemblyName>CS2BlackBars</AssemblyName>
     <RootNamespace>BlackBars</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <Version>1.0.0</Version>
-    <Product>CS2 Black Bars (AMD)</Product>
+    <Product>Black Bars - CS2 for AMD</Product>
     <!-- Single self-contained exe: no .NET install needed on the gaming PC -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
