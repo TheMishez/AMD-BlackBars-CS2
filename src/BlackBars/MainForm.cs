@@ -197,7 +197,22 @@ public sealed class MainForm : Form
             return;
         }
 
-        Verify(d, res);
+        if (!Verify(d, res) && SelectedScaling != (uint)ScalingMode.Stretched)
+        {
+            // Some drivers only honour the scaling mode when it is written to Windows' display database.
+            Log("Scaling mode was not kept by the driver - retrying and saving it to Windows' display settings...");
+            try
+            {
+                DisplayManager.Apply(d, res, SelectedScaling, persist: true);
+                if (AppState.LoadRestore() is { } ri) { ri.Persisted = true; AppState.SaveRestore(ri); }
+                if (!Verify(d, res)) ScalingNotHonouredHelp();
+            }
+            catch (Exception ex)
+            {
+                Log("Retry failed: " + ex.Message);
+                ScalingNotHonouredHelp();
+            }
+        }
 
         if (_launch.Checked && !IsCs2Running())
         {
@@ -219,10 +234,11 @@ public sealed class MainForm : Form
         SetPhase(_autoRestore.Checked ? Phase.WaitingForGame : Phase.Idle);
     }
 
-    private void Verify(DisplayInfo before, Resolution res)
+    /// <summary>Re-reads the monitor and reports what really happened. Returns true if everything is as requested.</summary>
+    private bool Verify(DisplayInfo before, Resolution res)
     {
         var now = DisplayManager.Refresh(before);
-        if (now is null) { Log("Applied, but could not re-read the monitor."); return; }
+        if (now is null) { Log("Applied, but could not re-read the monitor."); return false; }
 
         Log($"Applied: desktop {now.DesktopWidth}x{now.DesktopHeight}, signal to monitor {now.OutputWidth}x{now.OutputHeight} @ {now.RefreshHz:0.##} Hz, scaling={ScalingName(now.Scaling)}");
 
@@ -234,12 +250,34 @@ public sealed class MainForm : Form
                 "how to scale (usually stretched). Fix one of these:\r\n" +
                 "  - AMD Software > Gaming > Display: GPU Scaling = ON, Scaling Mode = Preserve aspect ratio, then Restore and Apply again, or\r\n" +
                 "  - In your monitor's OSD menu set picture/aspect mode to 'Aspect', '4:3' or '1:1'.");
+            return false;
         }
-        else if (now.DesktopWidth == res.Width && now.DesktopHeight == res.Height)
+
+        if (now.DesktopWidth != res.Width || now.DesktopHeight != res.Height)
         {
-            Log("OK - the GPU is scaling. In CS2 use Display Mode 'Fullscreen Windowed' (or 'Fullscreen') with Aspect Ratio 'Normal 4:3' " +
-                $"and Resolution {res.Width}x{res.Height}.");
+            Log("WARNING: the desktop resolution did not change as requested.");
+            return false;
         }
+
+        uint wanted = SelectedScaling;
+        if (now.Scaling != wanted)
+        {
+            Log($"Note: Windows reports scaling={ScalingName(now.Scaling)} instead of {ScalingName(wanted)}. " +
+                "The GPU is scaling, but the AMD driver may be using its own Scaling Mode setting.");
+            return false;
+        }
+
+        Log("OK - the GPU is scaling with " + ScalingName(now.Scaling) + ". In CS2 use Display Mode 'Fullscreen Windowed' (or 'Fullscreen') " +
+            $"with Aspect Ratio 'Normal 4:3' and Resolution {res.Width}x{res.Height}.");
+        return true;
+    }
+
+    private void ScalingNotHonouredHelp()
+    {
+        Log("Your monitor still gets its full resolution, so the GPU IS scaling. Look at the desktop now:\r\n" +
+            "  - Black bars on the sides? You are good to go.\r\n" +
+            "  - Stretched? Open AMD Software > Gaming > Display and set GPU Scaling = ON and Scaling Mode = 'Preserve aspect ratio'.\r\n" +
+            "    The AMD driver then adds the black bars itself.");
     }
 
     private void RestoreDesktop(string reason)
@@ -263,7 +301,7 @@ public sealed class MainForm : Form
                 return;
             }
 
-            DisplayManager.Apply(d, new Resolution(r.Width, r.Height), r.Scaling == 0 ? 1u : r.Scaling);
+            DisplayManager.Apply(d, new Resolution(r.Width, r.Height), r.Scaling == 0 ? 1u : r.Scaling, persist: r.Persisted);
             AppState.ClearRestore();
             Log($"{reason} Desktop is back to {r.Width}x{r.Height}.");
         }
