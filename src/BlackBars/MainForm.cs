@@ -197,22 +197,7 @@ public sealed class MainForm : Form
             return;
         }
 
-        if (!Verify(d, res) && SelectedScaling != (uint)ScalingMode.Stretched)
-        {
-            // Some drivers only honour the scaling mode when it is written to Windows' display database.
-            Log("Scaling mode was not kept by the driver - retrying and saving it to Windows' display settings...");
-            try
-            {
-                DisplayManager.Apply(d, res, SelectedScaling, persist: true);
-                if (AppState.LoadRestore() is { } ri) { ri.Persisted = true; AppState.SaveRestore(ri); }
-                if (!Verify(d, res)) ScalingNotHonouredHelp();
-            }
-            catch (Exception ex)
-            {
-                Log("Retry failed: " + ex.Message);
-                ScalingNotHonouredHelp();
-            }
-        }
+        Verify(d, res);
 
         if (_launch.Checked && !IsCs2Running())
         {
@@ -262,22 +247,18 @@ public sealed class MainForm : Form
         uint wanted = SelectedScaling;
         if (now.Scaling != wanted)
         {
-            Log($"Note: Windows reports scaling={ScalingName(now.Scaling)} instead of {ScalingName(wanted)}. " +
-                "The GPU is scaling, but the AMD driver may be using its own Scaling Mode setting.");
-            return false;
+            // Normal on AMD: Windows reports "identity" while the driver itself adds the bars / stretch,
+            // using the Scaling Mode set in AMD Software.
+            Log($"OK - the GPU is scaling (Windows reports {ScalingName(now.Scaling)}; on AMD this is normal, the driver's own Scaling Mode is used).");
+            Log("You should see black bars now. If it looks stretched instead: AMD Software > Gaming > Display > " +
+                "GPU Scaling ON, Scaling Mode 'Preserve aspect ratio'.");
         }
-
-        Log("OK - the GPU is scaling with " + ScalingName(now.Scaling) + ". In CS2 use Display Mode 'Fullscreen Windowed' (or 'Fullscreen') " +
-            $"with Aspect Ratio 'Normal 4:3' and Resolution {res.Width}x{res.Height}.");
+        else
+        {
+            Log("OK - the GPU is scaling with " + ScalingName(now.Scaling) + ".");
+        }
+        Log($"In CS2 use Display Mode 'Fullscreen Windowed' (or 'Fullscreen') with Aspect Ratio 'Normal 4:3' and Resolution {res.Width}x{res.Height}.");
         return true;
-    }
-
-    private void ScalingNotHonouredHelp()
-    {
-        Log("Your monitor still gets its full resolution, so the GPU IS scaling. Look at the desktop now:\r\n" +
-            "  - Black bars on the sides? You are good to go.\r\n" +
-            "  - Stretched? Open AMD Software > Gaming > Display and set GPU Scaling = ON and Scaling Mode = 'Preserve aspect ratio'.\r\n" +
-            "    The AMD driver then adds the black bars itself.");
     }
 
     private void RestoreDesktop(string reason)
@@ -301,7 +282,7 @@ public sealed class MainForm : Form
                 return;
             }
 
-            DisplayManager.Apply(d, new Resolution(r.Width, r.Height), r.Scaling == 0 ? 1u : r.Scaling, persist: r.Persisted);
+            DisplayManager.Apply(d, new Resolution(r.Width, r.Height), r.Scaling == 0 ? 1u : r.Scaling);
             AppState.ClearRestore();
             Log($"{reason} Desktop is back to {r.Width}x{r.Height}.");
         }

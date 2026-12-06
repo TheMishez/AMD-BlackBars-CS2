@@ -21,8 +21,6 @@ public sealed class RestoreInfo
     public int Width { get; set; }
     public int Height { get; set; }
     public uint Scaling { get; set; }
-    /// <summary>True if the change had to be written to Windows' display database, so the restore must be too.</summary>
-    public bool Persisted { get; set; }
 }
 
 public static class AppState
